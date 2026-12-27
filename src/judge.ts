@@ -1,3 +1,5 @@
+import type { RunResult } from './run.ts'
+
 export type Verdict = 'AC' | 'WA' | 'TLE' | 'RE' | 'CE'
 
 // Judges compare tokens-ish: ignore \r, trailing spaces on each line, and trailing blank lines.
@@ -7,6 +9,26 @@ export function normalize(s: string): string {
 
 export function sameOutput(expected: string, actual: string): boolean {
   return normalize(expected) === normalize(actual)
+}
+
+export function firstDifference(expected: string, actual: string): string {
+  const e = normalize(expected).split('\n')
+  const a = normalize(actual).split('\n')
+  const clip = (s = '') => (s.length > 60 ? s.slice(0, 57) + '...' : s)
+  for (let i = 0; i < Math.max(e.length, a.length); i++) {
+    if (e[i] === undefined) return `Extra output from line ${i + 1}: "${clip(a[i])}"`
+    if (a[i] === undefined) return `Missing output from line ${i + 1}: expected "${clip(e[i])}"`
+    if (e[i] !== a[i]) return `Line ${i + 1}: expected "${clip(e[i])}", got "${clip(a[i])}"`
+  }
+  return ''
+}
+
+export function verdictOf(r: RunResult, expected: string): Verdict | 'ran' | 'stopped' {
+  if (r.status === 'stopped') return 'stopped'
+  if (r.status === 'timeout') return 'TLE'
+  if (r.status === 'runtime_error') return 'RE'
+  if (!expected.trim()) return 'ran'
+  return sameOutput(expected, r.stdout) ? 'AC' : 'WA'
 }
 
 export type Shared = { lang: string; code: string; tests: { input: string; expected: string }[] }

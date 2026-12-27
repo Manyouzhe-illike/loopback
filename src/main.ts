@@ -16,7 +16,7 @@ import { StreamLanguage, type LanguageSupport } from '@codemirror/language'
 import { ruby } from '@codemirror/legacy-modes/mode/ruby'
 import { canStop, prepare, stop, type Lang, type Prepared, type RunResult } from './run.ts'
 import { onCompilerDownload } from './runners/cpp.ts'
-import { decodeShare, encodeShare, normalize, sameOutput, type Verdict } from './judge.ts'
+import { decodeShare, encodeShare, firstDifference, normalize, sameOutput, verdictOf, type Verdict } from './judge.ts'
 import { SNIPPET_PREFIX_RE, SNIPPETS, snippetTemplate, type CustomSnippet } from './snippets.ts'
 import { parseCompileErrors, toCodeMirrorDiagnostics, type ParsedDiagnostic } from './diagnostics.ts'
 import { parseBulkSamples } from './samples.ts'
@@ -380,18 +380,6 @@ function setLang(next: Lang, clearStatus = true) {
 }
 
 // ---- tests & character-level diffs ----
-function firstDifference(expected: string, actual: string): string {
-  const e = normalize(expected).split('\n')
-  const a = normalize(actual).split('\n')
-  const clip = (s = '') => (s.length > 60 ? s.slice(0, 57) + '...' : s)
-  for (let i = 0; i < Math.max(e.length, a.length); i++) {
-    if (e[i] === undefined) return `Extra output from line ${i + 1}: "${clip(a[i])}"`
-    if (a[i] === undefined) return `Missing output from line ${i + 1}: expected "${clip(e[i])}"`
-    if (e[i] !== a[i]) return `Line ${i + 1}: expected "${clip(e[i])}", got "${clip(a[i])}"`
-  }
-  return ''
-}
-
 function renderCharDiffHtml(expectedLine: string, actualLine: string): { expHtml: string; actHtml: string } {
   const exp = expectedLine ?? ''
   const act = actualLine ?? ''
@@ -519,14 +507,6 @@ function showOutcome(i: number, o: Outcome) {
     diff.textContent = firstDifference(expectedText, o.result.stdout)
     diffVis.innerHTML = buildDiffHtml(expectedText, o.result.stdout)
   }
-}
-
-function verdictOf(r: RunResult, expected: string): Outcome['verdict'] {
-  if (r.status === 'stopped') return 'stopped'
-  if (r.status === 'timeout') return 'TLE'
-  if (r.status === 'runtime_error') return 'RE'
-  if (!expected.trim()) return 'ran'
-  return sameOutput(expected, r.stdout) ? 'AC' : 'WA'
 }
 
 // While busy, Run (and the mobile Run) turns into Stop; Java can't be stopped, so it stays disabled then.
