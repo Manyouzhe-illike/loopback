@@ -196,6 +196,17 @@ for (const [lang, code] of [
   })
 }
 
+for (const lang of ['js', 'ts'] as const) {
+  test(`${lang}: timers left by a program stop after the run`, async ({ page }) => {
+    await open(page, lang, `setInterval(() => { globalThis.n = (globalThis.n ?? 0) + 1 }, 1)\nprint(typeof globalThis.n)`, [])
+    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await expect(page.locator('#stdout')).toHaveText('undefined\n')
+    await page.waitForTimeout(200)
+    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await expect(page.locator('#stdout')).toHaveText('undefined\n')
+  })
+}
+
 // The main action: run once with your own input, like an online compiler.
 test('run with your own input, then a time limit, from the keyboard', async ({ page }) => {
   await open(page, 'cpp', PROGRAMS.cpp.good, [])

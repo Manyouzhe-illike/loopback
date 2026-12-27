@@ -16,6 +16,7 @@ export const prepareJs = (lang: 'js' | 'ts') => async (code: string): Promise<Pr
   return {
     async run(stdin, timeoutMs): Promise<RunResult> {
       const r = await js.call<WasiResult>({ op: 'run', js: checked.js, stdin, limit: OUTPUT_LIMIT }, timeoutMs)
+      js.kill() // stop timers the program left behind; the next run gets a fresh worker
       if (r === 'stopped') return stoppedResult()
       if (r === 'timeout') return timeoutResult(timeoutMs)
       return { status: r.exitCode === 0 ? 'ok' : 'runtime_error', stdout: r.out, stderr: r.err, ms: r.ms }
